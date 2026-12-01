@@ -87,6 +87,8 @@ jobs:
           gradle = path.read_text()
           configs = "    signingConfigs {\n"
           release = """        release {
+                      // Caution! In production, you need to generate your own keystore file.
+                      // see https://reactnative.dev/docs/signed-apk-android.
                       signingConfig signingConfigs.debug"""
           if gradle.count(configs) != 1 or gradle.count(release) != 1:
               raise SystemExit("Unexpected Expo Gradle template; review release signing before building")
