@@ -12,6 +12,8 @@ import {
   resolveWebAuthRedirectUrl,
   stripAuthParamsFromUrl,
 } from '../lib/auth';
+import { strings, useI18n } from '../i18n';
+import authStrings from '../i18n/strings/auth';
 import { errorMessage } from '../lib/feedback';
 import { supabase } from '../lib/supabase';
 import { Button, makeStyles, Screen, space, Stripe, Text, TextField, useTheme } from '../ui';
@@ -27,6 +29,16 @@ function getAuthRedirectUrl(): string {
   return Linking.createURL('auth/callback');
 }
 
+/** src/lib/auth.ts builds callback errors in English; swap the known ones for the active language. */
+function localizeCallbackError(message: string): string {
+  const t = strings().auth;
+  const en = authStrings.en;
+  if (message === en.callbackExpired) return t.callbackExpired;
+  if (message === en.callbackCancelled) return t.callbackCancelled;
+  if (message === en.callbackFailed) return t.callbackFailed;
+  return message;
+}
+
 function cleanWebAuthUrl() {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return;
   const cleaned = stripAuthParamsFromUrl(window.location.href);
@@ -38,6 +50,7 @@ function cleanWebAuthUrl() {
 export function AuthScreen() {
   const { colors } = useTheme();
   const styles = useStyles();
+  const { t } = useI18n();
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [step, setStep] = useState<'email' | 'code'>('email');
@@ -68,7 +81,7 @@ export function AuthScreen() {
   function handleCallbackUrl(url: string): Promise<void> {
     const parsed = parseAuthCallbackUrl(url);
     if (parsed.kind === 'none') return Promise.resolve();
-    if (parsed.kind === 'error') return Promise.reject(new Error(parsed.message));
+    if (parsed.kind === 'error') return Promise.reject(new Error(localizeCallbackError(parsed.message)));
 
     const key =
       parsed.kind === 'pkce'
@@ -126,7 +139,7 @@ export function AuthScreen() {
 
         if (parsed.kind === 'error') {
           cleanWebAuthUrl();
-          setError(parsed.message);
+          setError(localizeCallbackError(parsed.message));
           return;
         }
 
@@ -134,7 +147,7 @@ export function AuthScreen() {
           // Supabase already attempted PKCE exchange during init. If we're still signed out,
           // the link expired or was opened in a different browser context (e.g. Safari vs iOS PWA).
           cleanWebAuthUrl();
-          setError('That sign-in link expired or opened in a different browser. Enter the code from your email instead, or request a new one.');
+          setError(strings().auth.linkElsewhere);
           return;
         }
 
@@ -169,7 +182,7 @@ export function AuthScreen() {
   const requestEmailOtp = (kind: 'email' | 'resend') =>
     run(kind, async () => {
       const normalized = normalizeEmail(email);
-      if (!isValidEmail(normalized)) throw new Error('Enter a valid email address.');
+      if (!isValidEmail(normalized)) throw new Error(t.auth.invalidEmail);
       const { error: otpError } = await supabase.auth.signInWithOtp({
         email: normalized,
         options: { emailRedirectTo: getAuthRedirectUrl() },
@@ -187,7 +200,7 @@ export function AuthScreen() {
     run('code', async () => {
       const normalizedEmail = normalizeEmail(email);
       const token = normalizeOtpCode(code);
-      if (!isValidOtpCode(token)) throw new Error('Enter the 6- or 8-digit code from your email.');
+      if (!isValidOtpCode(token)) throw new Error(t.auth.invalidOtp);
       const { error: verifyError } = await supabase.auth.verifyOtp({
         email: normalizedEmail,
         token,
@@ -219,28 +232,28 @@ export function AuthScreen() {
           Spark{'\n'}Love
         </Text>
         <View style={styles.sides}>
-          <Text variant="tag" color={colors.sideA}>Side A · you</Text>
-          <Text variant="tag" color={colors.sideB}>Side B · them</Text>
+          <Text variant="tag" color={colors.sideA}>{t.auth.sideA}</Text>
+          <Text variant="tag" color={colors.sideB}>{t.auth.sideB}</Text>
         </View>
         <Text variant="bodyMuted" style={{ maxWidth: 320 }}>
-          Answer on your own, then flip the tape and hear theirs. Daily questions, quizzes, swipes and a journal only the two of you can open.
+          {t.auth.pitch}
         </Text>
       </View>
 
       {busy === 'callback' && (
         <View style={styles.callbackBanner}>
           <ActivityIndicator size="small" color={colors.sideA} />
-          <Text variant="bodyMuted">Completing sign-in…</Text>
+          <Text variant="bodyMuted">{t.auth.completing}</Text>
         </View>
       )}
 
       {step === 'email' ? (
         <View style={styles.form}>
           <TextField
-            label="Email"
+            label={t.auth.email}
             value={email}
             onChangeText={setEmail}
-            placeholder="you@example.com"
+            placeholder={t.auth.emailPlaceholder}
             keyboardType="email-address"
             autoCapitalize="none"
             autoComplete="email"
@@ -250,18 +263,18 @@ export function AuthScreen() {
             error={error}
           />
           <Button
-            title="Email me a code"
+            title={t.auth.emailMeCode}
             onPress={sendCode}
             loading={busy === 'email'}
             disabled={!email.trim() || busy === 'callback'}
           />
           <View style={styles.divider}>
             <View style={styles.line} />
-            <Text variant="caption">or</Text>
+            <Text variant="caption">{t.auth.or}</Text>
             <View style={styles.line} />
           </View>
           <Button
-            title="Continue with Google"
+            title={t.auth.google}
             icon="logo-google"
             variant="secondary"
             onPress={google}
@@ -272,12 +285,14 @@ export function AuthScreen() {
       ) : (
         <View style={styles.form}>
           <Text variant="bodyMuted">
-            We sent a sign-in code to <Text variant="label">{normalizeEmail(email)}</Text>. Enter the 6- or 8-digit code from your email — it expires in an hour.
+            {t.auth.sentCodeBefore}
+            <Text variant="label">{normalizeEmail(email)}</Text>
+            {t.auth.sentCodeAfter}
           </Text>
           <TextField
-            label="Code"
+            label={t.auth.code}
             value={code}
-            onChangeText={(t) => setCode(normalizeOtpCode(t))}
+            onChangeText={(v) => setCode(normalizeOtpCode(v))}
             placeholder="123456"
             keyboardType="number-pad"
             inputMode="numeric"
@@ -289,20 +304,20 @@ export function AuthScreen() {
             style={styles.code}
           />
           <Button
-            title="Sign in"
+            title={t.auth.signIn}
             onPress={verify}
             loading={busy === 'code'}
             disabled={!isValidOtpCode(code) || busy === 'callback'}
           />
           <Button
-            title={cooldown > 0 ? `Resend code in ${cooldown}s` : 'Resend code'}
+            title={cooldown > 0 ? t.auth.resendIn(cooldown) : t.auth.resend}
             variant="secondary"
             onPress={resendCode}
             loading={busy === 'resend'}
             disabled={cooldown > 0 || busy === 'callback'}
           />
           <Button
-            title="Use a different email"
+            title={t.auth.differentEmail}
             variant="ghost"
             onPress={() => {
               setStep('email');

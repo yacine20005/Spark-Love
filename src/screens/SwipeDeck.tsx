@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, Platform, Pressable, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { useI18n } from '../i18n';
 import { tap } from '../lib/haptics';
 import type { SwipeItem } from '../lib/types';
 import { makeStyles, radius, space, Stamp, Stripe, Text, useTheme } from '../ui';
@@ -12,11 +13,12 @@ const webCardStyle: ViewStyle | undefined = Platform.OS === 'web'
   ? ({ userSelect: 'none', touchAction: 'none', cursor: 'grab' } as unknown as ViewStyle)
   : undefined;
 
-type Props = { items: SwipeItem[]; onSwipe: (item: SwipeItem, liked: boolean) => void };
+type Props = { items: SwipeItem[]; onSwipe: (item: SwipeItem, liked: boolean) => Promise<void> };
 
 export function SwipeDeck({ items, onSwipe }: Props) {
   const { colors } = useTheme();
   const styles = useStyles();
+  const { t, c } = useI18n();
   const { width } = useWindowDimensions();
   const deckWidth = Math.min(width, 480);
   const pan = useRef(new Animated.ValueXY()).current;
@@ -31,10 +33,13 @@ export function SwipeDeck({ items, onSwipe }: Props) {
     if (!top || flinging.current) return;
     flinging.current = true;
     tap();
-    Animated.timing(pan, { toValue: { x: (liked ? 1 : -1) * deckWidth * 1.2, y: 40 }, duration: 220, useNativeDriver: native }).start(() => {
+    Animated.timing(pan, { toValue: { x: (liked ? 1 : -1) * deckWidth * 1.2, y: 40 }, duration: 220, useNativeDriver: native }).start(async ({ finished }) => {
       pan.setValue({ x: 0, y: 0 });
-      flinging.current = false;
-      onSwipe(top, liked);
+      try {
+        if (finished) await onSwipe(top, liked);
+      } finally {
+        flinging.current = false;
+      }
     });
   };
 
@@ -78,16 +83,16 @@ export function SwipeDeck({ items, onSwipe }: Props) {
             <CardBody item={top} />
           </View>
           <Animated.View pointerEvents="none" style={[styles.stamp, { left: space.lg, opacity: likeOpacity }]}>
-            <Stamp label="Yes please" color={colors.success} tilt={-8} />
+            <Stamp label={t.swipe.yesPlease} color={colors.success} tilt={-8} />
           </Animated.View>
           <Animated.View pointerEvents="none" style={[styles.stamp, { right: space.lg, opacity: passOpacity }]}>
-            <Stamp label="Not for us" color={colors.textMuted} tilt={8} />
+            <Stamp label={t.swipe.notForUs} color={colors.textMuted} tilt={8} />
           </Animated.View>
         </Animated.View>
       </View>
       <View style={styles.buttons}>
-        <RoundButton icon="close" label={`Pass on ${top.title}`} onPress={() => fling(false)} />
-        <RoundButton icon="heart" label={`Like ${top.title}`} onPress={() => fling(true)} primary />
+        <RoundButton icon="close" label={t.swipe.passOn(c.swipe(top).title)} onPress={() => fling(false)} />
+        <RoundButton icon="heart" label={t.swipe.like(c.swipe(top).title)} onPress={() => fling(true)} primary />
       </View>
     </View>
   );
@@ -96,6 +101,7 @@ export function SwipeDeck({ items, onSwipe }: Props) {
 function CardBody({ item }: { item: SwipeItem }) {
   const { colors } = useTheme();
   const styles = useStyles();
+  const text = useI18n().c.swipe(item);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const showImage = Boolean(item.image_url) && failedUrl !== item.image_url;
 
@@ -116,16 +122,16 @@ function CardBody({ item }: { item: SwipeItem }) {
         <Stripe style={styles.artStripe} />
       </View>
       <Text variant="title" numberOfLines={2}>
-        {item.title}
+        {text.title}
       </Text>
       {item.description ? (
         <Text variant="bodyMuted" numberOfLines={showImage ? 3 : 4}>
-          {item.description}
+          {text.description}
         </Text>
       ) : null}
-      {item.tags.length > 0 && (
+      {text.tags.length > 0 && (
         <View style={styles.tags}>
-          {item.tags.map((t, idx) => (
+          {text.tags.map((t, idx) => (
             <View key={`${t}-${idx}`} style={styles.tag}>
               <Text variant="caption" color={colors.textMuted} numberOfLines={1}>
                 {t}

@@ -183,7 +183,7 @@ export function stripAuthParamsFromUrl(href: string): string {
 export function createSafeWebStorage(
   getStorage: () => Storage | null = () => (typeof window !== 'undefined' ? window.localStorage : null),
 ): SupportedStorage {
-  const memory = new Map<string, string>();
+  const memory = new Map<string, string | null>();
 
   function resolveStorage(): Storage | null {
     try {
@@ -195,6 +195,7 @@ export function createSafeWebStorage(
 
   return {
     getItem(key: string): string | null {
+      if (memory.has(key)) return memory.get(key) ?? null;
       const storage = resolveStorage();
       if (storage) {
         try {
@@ -210,6 +211,7 @@ export function createSafeWebStorage(
       if (storage) {
         try {
           storage.setItem(key, value);
+          memory.delete(key);
           return;
         } catch {
           // fall through to in-memory fallback
@@ -222,11 +224,13 @@ export function createSafeWebStorage(
       if (storage) {
         try {
           storage.removeItem(key);
+          memory.delete(key);
+          return;
         } catch {
-          // ignore storage removal errors
+          // Keep the deletion in memory when persistent storage is unavailable.
         }
       }
-      memory.delete(key);
+      memory.set(key, null);
     },
   };
 }

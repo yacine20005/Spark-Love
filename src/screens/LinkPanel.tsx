@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Platform, Share, View } from 'react-native';
 import { createInvite, joinCouple } from '../api/couple';
 import { useHousehold } from '../context/session';
+import { useI18n } from '../i18n';
 import { errorMessage } from '../lib/feedback';
 import { Button, Card, fonts, makeStyles, radius, space, Text, TextField } from '../ui';
 
@@ -11,6 +12,7 @@ const canWebShare = Platform.OS === 'web' && typeof navigator !== 'undefined' &&
 /** Create/share an invite code, or join with your partner's. */
 export function LinkPanel({ onLinked }: { onLinked?: () => void }) {
   const styles = useStyles();
+  const { t } = useI18n();
   const { couple, refresh } = useHousehold();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState<'create' | 'join' | null>(null);
@@ -60,14 +62,14 @@ export function LinkPanel({ onLinked }: { onLinked?: () => void }) {
         await navigator.clipboard?.writeText(myCode);
         setCopied(true);
       } catch {
-        setError('Could not copy automatically. Select and copy the code above.');
+        setError(t.link.copyFailed);
       }
     }
   }
 
   async function share() {
     if (!myCode) return;
-    const message = `Join me on Spark Love. My invite code is ${myCode}`;
+    const message = t.link.shareMessage(myCode);
     if (Platform.OS === 'web') {
       if (canWebShare) {
         try {
@@ -87,16 +89,16 @@ export function LinkPanel({ onLinked }: { onLinked?: () => void }) {
     <View style={{ gap: space.md }}>
       <Card style={{ gap: space.md }}>
         <View style={{ gap: space.xs }}>
-          <Text variant="heading">Invite your partner</Text>
+          <Text variant="heading">{t.link.inviteTitle}</Text>
           <Text variant="bodyMuted">
             {myCode
-              ? 'Send them this code. Once they enter it, your space opens up for both of you.'
-              : 'Create a code and send it to your partner.'}
+              ? t.link.inviteWithCode
+              : t.link.inviteNoCode}
           </Text>
         </View>
         {myCode ? (
           <>
-            <View style={styles.codeBox} accessibilityLabel={`Your invite code ${myCode.split('').join(' ')}`}>
+            <View style={styles.codeBox} accessibilityLabel={t.link.codeA11y(myCode.split('').join(' '))}>
               <Text style={styles.code} selectable>
                 {myCode}
               </Text>
@@ -105,11 +107,11 @@ export function LinkPanel({ onLinked }: { onLinked?: () => void }) {
               title={
                 Platform.OS === 'web' && !canWebShare
                   ? copied
-                    ? 'Copied'
-                    : 'Copy code'
+                    ? t.link.copied
+                    : t.link.copyCode
                   : copied
-                    ? 'Copied'
-                    : 'Share code'
+                    ? t.link.copied
+                    : t.link.shareCode
               }
               icon={
                 copied
@@ -121,27 +123,27 @@ export function LinkPanel({ onLinked }: { onLinked?: () => void }) {
               onPress={share}
             />
             <Text variant="caption" center>
-              Waiting for your partner to join…
+              {t.link.waiting}
             </Text>
           </>
         ) : (
-          <Button title="Create my code" onPress={create} loading={busy === 'create'} />
+          <Button title={t.link.createCode} onPress={create} loading={busy === 'create'} />
         )}
       </Card>
 
       <Card style={{ gap: space.md }}>
-        <Text variant="heading">Got a code?</Text>
+        <Text variant="heading">{t.link.gotCode}</Text>
         <TextField
-          label="Partner's code"
+          label={t.link.partnersCode}
           value={code}
-          onChangeText={(t) => setCode(t.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
+          onChangeText={(v) => setCode(v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
           placeholder="ABC234"
           autoCapitalize="characters"
           autoCorrect={false}
           maxLength={6}
           error={error}
         />
-        <Button title="Link us" variant="secondary" onPress={join} loading={busy === 'join'} disabled={code.length !== 6} />
+        <Button title={t.link.linkUs} variant="secondary" onPress={join} loading={busy === 'join'} disabled={code.length !== 6} />
       </Card>
     </View>
   );

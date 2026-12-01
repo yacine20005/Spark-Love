@@ -1,4 +1,5 @@
 import { decode } from 'base64-arraybuffer';
+import { sparkDate } from '../lib/dates';
 import { supabase } from '../lib/supabase';
 import type { JournalEntry, JournalKind } from '../lib/types';
 import { unwrap } from './unwrap';
@@ -7,15 +8,24 @@ export type EntryWithPhoto = JournalEntry & { photoUrl: string | null };
 
 const BUCKET = 'journal';
 
-export async function fetchJournal(limit = 50): Promise<EntryWithPhoto[]> {
-  const entries = unwrap(
-    await supabase.from('journal_entries').select('*').order('created_at', { ascending: false }).limit(limit),
-  );
+export async function fetchJournal(limit = 50, offset = 0, excludeSparks = false): Promise<EntryWithPhoto[]> {
+  let query = supabase.from('journal_entries').select('*')
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .range(offset, offset + limit - 1);
+  if (excludeSparks) query = query.neq('kind', 'spark');
+  const entries = unwrap(await query);
   const paths = entries.flatMap((e) => (e.image_path ? [e.image_path] : []));
   const urls: Record<string, string> = {};
   if (paths.length) {
-    const { data } = await supabase.storage.from(BUCKET).createSignedUrls(paths, 60 * 60);
-    data?.forEach((d) => d.path && d.signedUrl && (urls[d.path] = d.signedUrl));
+    const { data, error } = await supabase.storage.from(BUCKET).createSignedUrls(paths, 60 * 60);
+    if (error) throw error;
+    for (const result of data) {
+      if (result.error || !result.path || !result.signedUrl) {
+        throw new Error(result.error || 'Could not load a journal photo.');
+      }
+      urls[result.path] = result.signedUrl;
+    }
   }
   return entries.map((e) => ({ ...e, photoUrl: e.image_path ? (urls[e.image_path] ?? null) : null }));
 }
@@ -46,17 +56,20 @@ export async function addEntry(coupleId: string, userId: string, entry: NewEntry
 
 export async function deleteEntry(entry: JournalEntry) {
   unwrap(await supabase.from('journal_entries').delete().eq('id', entry.id));
-  if (entry.image_path) await supabase.storage.from(BUCKET).remove([entry.image_path]);
 }
 
 /** Today's spark answers (mine and my partner's) for the given prompt. */
-export async function fetchTodaySparks(prompt: string, since: Date) {
-  return unwrap(
+export async function fetchTodaySparks(prompt: string, today: Date) {
+  const day = sparkDate(today);
+  const midnight = Date.parse(`${day}T00:00:00.000Z`);
+  const entries = unwrap(
     await supabase
       .from('journal_entries')
       .select('*')
       .eq('kind', 'spark')
       .eq('title', prompt)
-      .gte('created_at', since.toISOString()),
+      .gte('created_at', new Date(midnight - 86_400_000).toISOString())
+      .lt('created_at', new Date(midnight + 2 * 86_400_000).toISOString()),
   );
+  return entries.filter((entry) => sparkDate(new Date(entry.created_at)) === day);
 }

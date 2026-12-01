@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { addEntry } from '../api/journal';
 import { useHousehold } from '../context/session';
+import { strings, useI18n } from '../i18n';
 import { errorMessage } from '../lib/feedback';
 import type { StackProps } from '../navigation/types';
 import { Button, makeStyles, radius, Screen, space, Text, TextField, useTheme } from '../ui';
@@ -24,7 +25,7 @@ async function compressWebPhoto(uri: string, fallbackBase64?: string | null, fal
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new window.Image();
       el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error('Could not decode selected photo.'));
+      el.onerror = () => reject(new Error(strings().journal.photoDecodeFailed));
       el.src = uri;
     });
     const maxSide = Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height);
@@ -56,6 +57,7 @@ export function ComposeScreen({ route, navigation }: StackProps<'Compose'>) {
   const { kind, prompt } = route.params;
   const spark = kind === 'spark';
   const { me, couple } = useHousehold();
+  const { t, c } = useI18n();
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [photo, setPhoto] = useState<Photo | null>(null);
@@ -87,11 +89,11 @@ export function ComposeScreen({ route, navigation }: StackProps<'Compose'>) {
       }
 
       if (!next?.base64) {
-        setError('Could not read that photo. Try a JPEG or PNG image.');
+        setError(t.journal.photoUnreadable);
         return;
       }
       if (next.base64.length * 0.75 > MAX_PHOTO_BYTES) {
-        setError('That photo is over 5 MB. Pick a smaller one.');
+        setError(t.journal.photoTooBig);
         return;
       }
       setError(null);
@@ -128,18 +130,18 @@ export function ComposeScreen({ route, navigation }: StackProps<'Compose'>) {
               {error}
             </Text>
           )}
-          <Button title={spark ? 'Share answer' : 'Save to journal'} onPress={save} loading={busy} disabled={!body.trim()} />
+          <Button title={spark ? t.journal.shareAnswer : t.journal.saveToJournal} onPress={save} loading={busy} disabled={!body.trim()} />
         </>
       }
     >
       {spark ? (
-        <Text variant="title">{prompt}</Text>
+        <Text variant="title">{prompt && c.spark(prompt)}</Text>
       ) : (
         <>
           {photo ? (
             <View>
               <Image source={{ uri: photo.uri }} style={styles.preview} contentFit="cover" />
-              <Pressable accessibilityRole="button" accessibilityLabel="Remove photo" onPress={() => setPhoto(null)} style={styles.remove}>
+              <Pressable accessibilityRole="button" accessibilityLabel={t.journal.removePhoto} onPress={() => setPhoto(null)} style={styles.remove}>
                 <Ionicons name="close" size={18} color={colors.text} />
               </Pressable>
             </View>
@@ -147,22 +149,22 @@ export function ComposeScreen({ route, navigation }: StackProps<'Compose'>) {
             <Pressable accessibilityRole="button" onPress={pick} style={({ pressed }) => [styles.picker, pressed && { opacity: 0.7 }]}>
               <Ionicons name="image-outline" size={28} color={colors.primary} />
               <Text variant="label" color={colors.primary}>
-                Add a photo
+                {t.journal.addPhoto}
               </Text>
-              <Text variant="caption">Optional</Text>
+              <Text variant="caption">{t.journal.optional}</Text>
             </Pressable>
           )}
-          <TextField label="Title" value={title} onChangeText={setTitle} placeholder="Optional" maxLength={200} />
+          <TextField label={t.journal.titleLabel} value={title} onChangeText={setTitle} placeholder={t.journal.optional} maxLength={200} />
         </>
       )}
       <TextField
-        label={spark ? 'Your answer' : 'What happened?'}
+        label={spark ? t.journal.yourAnswer : t.journal.whatHappened}
         value={body}
         onChangeText={setBody}
         multiline
         maxLength={5000}
         autoFocus={spark}
-        placeholder={spark ? 'Be honest, they will see it.' : 'Write it down while you remember it.'}
+        placeholder={spark ? t.journal.sparkPlaceholder : t.journal.memoryPlaceholder}
       />
     </Screen>
   );

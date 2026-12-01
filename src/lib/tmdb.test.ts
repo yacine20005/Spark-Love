@@ -191,6 +191,7 @@ describe('TMDB payload mapping & pagination', () => {
       icon: 'film-outline',
       image_url: `${TMDB_IMAGE_BASE}/w500/poster.jpg`,
       sort_order: 0,
+      translations: {},
     });
 
     expect(result.items[1]).toEqual({
@@ -203,6 +204,7 @@ describe('TMDB payload mapping & pagination', () => {
       icon: 'film-outline',
       image_url: `${TMDB_IMAGE_BASE}/w780/only-backdrop.jpg`,
       sort_order: 0,
+      translations: {},
     });
 
     expect(result.items[2]).toEqual({
@@ -215,6 +217,7 @@ describe('TMDB payload mapping & pagination', () => {
       icon: 'film-outline',
       image_url: null,
       sort_order: 0,
+      translations: {},
     });
   });
 
@@ -271,6 +274,7 @@ describe('TMDB payload mapping & pagination', () => {
       icon: 'tv-outline',
       image_url: `${TMDB_IMAGE_BASE}/w500/severance.jpg`,
       sort_order: 0,
+      translations: {},
     });
     expect(result.items[1].title).toBe('Shogun');
     expect(result.items[1].tags).toEqual(['Action & Adventure', '2024', '★ 8.6']);

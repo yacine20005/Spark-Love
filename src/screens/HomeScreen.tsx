@@ -4,6 +4,7 @@ import { fetchJournal, fetchTodaySparks } from '../api/journal';
 import { fetchProgress } from '../api/quiz';
 import { fetchMatches } from '../api/swipe';
 import { useHousehold } from '../context/session';
+import { useI18n } from '../i18n';
 import { daysSince } from '../lib/dates';
 import { sparkForDate } from '../lib/spark';
 import { useLoader } from '../lib/useLoader';
@@ -13,23 +14,24 @@ import { LinkPanel } from './LinkPanel';
 
 export function HomeScreen({ navigation }: TabProps<'Home'>) {
   const styles = useStyles();
+  const { t } = useI18n();
   const { me, partner, couple, linked } = useHousehold();
   const prompt = sparkForDate();
 
   const header = (
     <View style={styles.header}>
       <View style={{ flex: 1, gap: space.xs }}>
-        <Text variant="display">Hi, {me.display_name}</Text>
+        <Text variant="display">{t.home.hi(me.display_name ?? '')}</Text>
         {linked && couple?.together_since ? (
           <View style={styles.counterRow}>
-            <Text variant="bodyMuted">You and {partner?.display_name}</Text>
-            <View style={styles.counter} accessibilityLabel={`Day ${daysSince(couple.together_since) + 1} together`}>
-              <Text variant="counter">DAY {String(daysSince(couple.together_since) + 1).padStart(4, '0')}</Text>
+            <Text variant="bodyMuted">{t.home.youAnd(partner?.display_name ?? '')}</Text>
+            <View style={styles.counter} accessibilityLabel={t.home.dayTogether(daysSince(couple.together_since) + 1)}>
+              <Text variant="counter">{t.home.dayCounter(String(daysSince(couple.together_since) + 1).padStart(4, '0'))}</Text>
             </View>
           </View>
         ) : null}
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Open profile" onPress={() => navigation.navigate('Profile')} hitSlop={8}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t.home.openProfile} onPress={() => navigation.navigate('Profile')} hitSlop={8}>
         <Avatar name={me.display_name} size={44} />
       </Pressable>
     </View>
@@ -39,7 +41,7 @@ export function HomeScreen({ navigation }: TabProps<'Home'>) {
     return (
       <Screen>
         {header}
-        <Text variant="bodyMuted">Spark Love works in pairs. Link with your partner to unlock quizzes, the shared journal and swiping.</Text>
+        <Text variant="bodyMuted">{t.home.unlinkedIntro}</Text>
         <LinkPanel />
       </Screen>
     );
@@ -50,20 +52,20 @@ export function HomeScreen({ navigation }: TabProps<'Home'>) {
 
 function LinkedHome({ header, prompt, navigation }: { header: React.ReactNode; prompt: string; navigation: TabProps<'Home'>['navigation'] }) {
   const styles = useStyles();
+  const { t, c, locale } = useI18n();
   const { me, partner } = useHousehold();
+  const partnerName = partner?.display_name ?? '';
   const { data, error, refreshing, refresh, reload } = useLoader(async () => {
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
     const [sparks, journal, progress, matches] = await Promise.all([
-      fetchTodaySparks(prompt, startOfDay),
-      fetchJournal(10),
+      fetchTodaySparks(prompt, new Date()),
+      fetchJournal(1, 0, true),
       fetchProgress(),
       fetchMatches(),
     ]);
     return {
       mine: sparks.find((s) => s.user_id === me.id) ?? null,
       theirs: sparks.find((s) => s.user_id !== me.id) ?? null,
-      memory: journal.find((e) => e.kind !== 'spark') ?? null,
+      memory: journal[0] ?? null,
       quizzesTogether: progress.filter((p) => p.total > 0 && p.mine === p.total && p.partner === p.total).length,
       matches: matches.length,
     };
@@ -81,35 +83,35 @@ function LinkedHome({ header, prompt, navigation }: { header: React.ReactNode; p
           <View style={styles.spark}>
             <Stripe />
             <View style={styles.sparkBody}>
-              <Text variant="title" accessibilityLabel={`Today's spark: ${prompt}`}>{prompt}</Text>
-              <Side side="A" who="You" locked={!data.mine}>
-                {data.mine?.body ?? 'Your side is still blank.'}
+              <Text variant="title" accessibilityLabel={t.home.todaysSpark(c.spark(prompt))}>{c.spark(prompt)}</Text>
+              <Side side="A" who={t.common.you} locked={!data.mine}>
+                {data.mine?.body ?? t.home.yourSideBlank}
               </Side>
-              <Side side="B" who={partner?.display_name ?? 'Partner'} locked={!data.mine || !data.theirs}>
+              <Side side="B" who={partner?.display_name ?? t.common.partner} locked={!data.mine || !data.theirs}>
                 {!data.theirs
-                  ? `${partner?.display_name} hasn't answered yet.`
+                  ? !data.mine ? t.home.answerToReveal : t.home.notAnsweredYet(partnerName)
                   : !data.mine
-                    ? `${partner?.display_name} already answered. Answer to flip the tape.`
+                    ? t.home.alreadyAnswered(partnerName)
                     : data.theirs.body}
               </Side>
               {!data.mine && (
-                <Button title="Answer" icon="pencil" onPress={() => navigation.navigate('Compose', { kind: 'spark', prompt })} />
+                <Button title={t.home.answer} icon="pencil" onPress={() => navigation.navigate('Compose', { kind: 'spark', prompt })} />
               )}
             </View>
           </View>
 
           <View>
-            <Pressable accessibilityRole="button" accessibilityLabel="Open quizzes" onPress={() => navigation.navigate('Quizzes')}>
-              <TrackRow label="Quizzes finished together" value={data.quizzesTogether} />
+            <Pressable accessibilityRole="button" accessibilityLabel={t.home.openQuizzes} onPress={() => navigation.navigate('Quizzes')}>
+              <TrackRow label={t.home.quizzesTogether} value={data.quizzesTogether} />
             </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="Open match" onPress={() => navigation.navigate('Match')}>
-              <TrackRow label="Things you both want to do" value={data.matches} />
+            <Pressable accessibilityRole="button" accessibilityLabel={t.home.openMatch} onPress={() => navigation.navigate('Match')}>
+              <TrackRow label={t.home.bothWant} value={data.matches} />
             </Pressable>
           </View>
 
-          <SectionHead>Latest memory</SectionHead>
+          <SectionHead>{t.home.latestMemory}</SectionHead>
           {data.memory ? (
-            <Card onPress={() => navigation.navigate('Journal')} style={{ padding: 0, overflow: 'hidden' }} accessibilityLabel="Open journal">
+            <Card onPress={() => navigation.navigate('Journal')} style={{ padding: 0, overflow: 'hidden' }} accessibilityLabel={t.home.openJournal}>
               {data.memory.photoUrl && (
                 <Image source={{ uri: data.memory.photoUrl }} style={styles.photo} contentFit="cover" transition={200} />
               )}
@@ -119,16 +121,16 @@ function LinkedHome({ header, prompt, navigation }: { header: React.ReactNode; p
                   {data.memory.body}
                 </Text>
                 <Text variant="caption">
-                  {data.memory.user_id === me.id ? 'You' : partner?.display_name},{' '}
-                  {new Date(data.memory.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}
+                  {data.memory.user_id === me.id ? t.common.you : partner?.display_name},{' '}
+                  {new Date(data.memory.created_at).toLocaleDateString(locale, { day: 'numeric', month: 'long' })}
                 </Text>
               </View>
             </Card>
           ) : (
             <Card style={{ gap: space.sm }}>
-              <Text variant="bodyMuted">Nothing saved yet. Add a photo or a note about a moment you want to keep.</Text>
+              <Text variant="bodyMuted">{t.home.noMemory}</Text>
               <Button
-                title="Add a memory"
+                title={t.home.addMemory}
                 variant="secondary"
                 icon="add"
                 onPress={() => navigation.navigate('Compose', { kind: 'memory' })}

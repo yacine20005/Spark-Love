@@ -25,7 +25,20 @@ export function daysSince(iso: string, today = new Date()): number {
   return Math.max(0, Math.round((end - start) / DAY_MS));
 }
 
-/** Index of the local day since the Unix epoch, stable across time zones within a day. */
+/** Calendar date shared by both partners, regardless of the device time zone. */
+export function sparkDate(today = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Paris',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(today);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)!.value;
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
+/** Index of the Paris calendar day since the Unix epoch. */
 export function dayIndex(today = new Date()): number {
-  return Math.floor(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) / DAY_MS);
+  const [year, month, day] = sparkDate(today).split('-').map(Number);
+  return Math.floor(Date.UTC(year, month - 1, day) / DAY_MS);
 }

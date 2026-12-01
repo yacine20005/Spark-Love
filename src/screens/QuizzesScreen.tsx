@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Pressable, View } from "react-native";
 import { fetchCategories, fetchProgress } from "../api/quiz";
 import { useHousehold } from "../context/session";
+import { useI18n } from "../i18n";
 import { useLoader } from "../lib/useLoader";
 import type { TabProps } from "../navigation/types";
 import { ErrorState, makeStyles, useTheme, Loading, radius, Screen, space, Stamp, Text } from "../ui";
@@ -9,10 +10,8 @@ import { NeedsPartner } from "./NeedsPartner";
 
 export function QuizzesScreen(props: TabProps<"Quizzes">) {
   const { linked } = useHousehold();
-  if (!linked)
-    return (
-      <NeedsPartner body="Answer the same questions separately, then compare. Link with your partner to start." />
-    );
+  const { t } = useI18n();
+  if (!linked) return <NeedsPartner body={t.quiz.needsPartner} />;
   return <QuizList {...props} />;
 }
 
@@ -20,6 +19,7 @@ function QuizList({ navigation }: TabProps<"Quizzes">) {
   const { colors } = useTheme();
   const styles = useStyles();
   const { partner } = useHousehold();
+  const { t, c: content } = useI18n();
   const { data, error, refreshing, refresh, reload } = useLoader(async () => {
     const [categories, progress] = await Promise.all([
       fetchCategories(),
@@ -34,11 +34,8 @@ function QuizList({ navigation }: TabProps<"Quizzes">) {
 
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
-      <Text variant="display">Quizzes</Text>
-      <Text variant="bodyMuted">
-        Answer on your own. Your answers stay hidden until you have both
-        finished a quiz.
-      </Text>
+      <Text variant="display">{t.quiz.title}</Text>
+      <Text variant="bodyMuted">{t.quiz.intro}</Text>
       {error ? (
         <ErrorState message={error} onRetry={reload} />
       ) : !data ? (
@@ -49,22 +46,23 @@ function QuizList({ navigation }: TabProps<"Quizzes">) {
             const { total, mine, partner: theirs } = c.progress;
             const done = mine === total && total > 0;
             const both = done && theirs === total;
+            const { name, description } = content.category(c);
             const status = both
-              ? "Results ready"
+              ? t.quiz.resultsReady
               : done
-                ? `Waiting for ${partner?.display_name} (${theirs}/${total})`
+                ? t.quiz.waitingFor(partner?.display_name, theirs, total)
                 : mine > 0
-                  ? `${mine} of ${total} answered`
-                  : `${total} questions${theirs === total ? ` · ${partner?.display_name} is done` : ""}`;
+                  ? t.quiz.answeredCount(mine, total)
+                  : `${t.quiz.questionCount(total)}${theirs === total ? t.quiz.partnerDone(partner?.display_name) : ""}`;
             return (
               <Pressable
                 key={c.id}
                 accessibilityRole="button"
-                accessibilityLabel={`${c.name}. ${status}`}
+                accessibilityLabel={`${name}. ${status}`}
                 onPress={() =>
                   navigation.navigate(done ? "QuizResults" : "QuizSession", {
                     categoryId: c.id,
-                    name: c.name,
+                    name,
                   })
                 }
                 style={({ pressed }) => [
@@ -80,9 +78,9 @@ function QuizList({ navigation }: TabProps<"Quizzes">) {
                   />
                 </View>
                 <View style={{ flex: 1, gap: 4 }}>
-                  <Text variant="heading">{c.name}</Text>
+                  <Text variant="heading">{name}</Text>
                   <Text variant="bodyMuted" numberOfLines={1}>
-                    {c.description}
+                    {description}
                   </Text>
                   <View style={styles.meters}>
                     <Meter side="A" value={mine} total={total} />
@@ -91,7 +89,7 @@ function QuizList({ navigation }: TabProps<"Quizzes">) {
                   <Text variant="caption">{status}</Text>
                 </View>
                 {both ? (
-                  <Stamp label="Ready" color={colors.success} tilt={-6} />
+                  <Stamp label={t.quiz.ready} color={colors.success} tilt={-6} />
                 ) : (
                   <Ionicons
                     name="chevron-forward"

@@ -4,6 +4,7 @@ import { Pressable, View } from 'react-native';
 import { fetchDeckPage, fetchMatches, resetDeck, swipe } from '../api/swipe';
 import { useHousehold } from '../context/session';
 import { confirm, errorMessage, notify } from '../lib/feedback';
+import { strings, useI18n, type Strings } from '../i18n';
 import { celebrate } from '../lib/haptics';
 import type { SwipeItem, SwipeKind } from '../lib/types';
 import { useLoader } from '../lib/useLoader';
@@ -13,36 +14,23 @@ import { NeedsPartner } from './NeedsPartner';
 import { SwipeDeck } from './SwipeDeck';
 
 const PREFETCH_THRESHOLD = 5;
-const TMDB_ATTRIBUTION = 'This product uses the TMDB API but is not endorsed or certified by TMDB.';
-
-const KINDS: { value: SwipeKind; label: string }[] = [
-  { value: 'movie', label: 'Movies' },
-  { value: 'tv', label: 'Series' },
-  { value: 'date', label: 'Dates' },
+const kinds = (t: Strings): { value: SwipeKind; label: string }[] => [
+  { value: 'movie', label: t.swipe.movies },
+  { value: 'tv', label: t.swipe.series },
+  { value: 'date', label: t.swipe.dates },
 ];
 
-const KIND_COPY: Record<SwipeKind, { emptyTitle: string; emptyBody: string; matchAction: string }> = {
-  movie: {
-    emptyTitle: 'No more movies',
-    emptyBody: 'Check your matches, or start over if you want another pass at trending movies.',
-    matchAction: 'both want to watch',
-  },
-  tv: {
-    emptyTitle: 'No more series',
-    emptyBody: 'Check your matches, or start over if you want another pass at trending series.',
-    matchAction: 'both want to watch',
-  },
-  date: {
-    emptyTitle: 'No more date ideas',
-    emptyBody: "Check your matches, or start over if you've changed your mind about some.",
-    matchAction: 'both picked',
-  },
-};
+const kindCopy = (t: Strings): Record<SwipeKind, { emptyTitle: string; emptyBody: string; matchAction: (name: string) => string }> => ({
+  movie: { emptyTitle: t.swipe.emptyMoviesTitle, emptyBody: t.swipe.emptyMoviesBody, matchAction: t.swipe.matchWatch },
+  tv: { emptyTitle: t.swipe.emptySeriesTitle, emptyBody: t.swipe.emptySeriesBody, matchAction: t.swipe.matchWatch },
+  date: { emptyTitle: t.swipe.emptyDatesTitle, emptyBody: t.swipe.emptyDatesBody, matchAction: t.swipe.matchPicked },
+});
 
 export function MatchScreen(props: TabProps<'Match'>) {
   const { linked } = useHousehold();
+  const { t } = useI18n();
   if (!linked) {
-    return <NeedsPartner body="Swipe through movies, series and date ideas on your own. When you both like the same one, it's a match." />;
+    return <NeedsPartner body={t.swipe.needsPartner} />;
   }
   return <Match {...props} />;
 }
@@ -51,6 +39,7 @@ function Match({ navigation }: TabProps<'Match'>) {
   const { colors } = useTheme();
   const styles = useStyles();
   const { partner } = useHousehold();
+  const { t, c } = useI18n();
   const [kind, setKind] = useState<SwipeKind>('movie');
   const [items, setItems] = useState<SwipeItem[] | null>(null);
   const [nextPage, setNextPage] = useState<number | null>(null);
@@ -121,7 +110,7 @@ function Match({ navigation }: TabProps<'Match'>) {
       if (requestIdRef.current !== reqId) return;
       failedPageRef.current = pageToFetch;
       if (itemsLengthRef.current === 0) setError(errorMessage(e));
-      else notify('Could not load more', errorMessage(e));
+      else notify(strings().swipe.couldNotLoadMore, errorMessage(e));
     } finally {
       if (requestIdRef.current === reqId) {
         loadingMoreRef.current = false;
@@ -155,16 +144,19 @@ function Match({ navigation }: TabProps<'Match'>) {
   }, [matched]);
 
   async function onSwipe(item: SwipeItem, liked: boolean) {
-    swipedIdsRef.current.add(item.id);
-    setItems((prev) => prev?.filter((i) => i.id !== item.id) ?? null);
+    const requestId = requestIdRef.current;
     try {
-      if (await swipe(item, liked)) {
+      const isMatch = await swipe(item, liked);
+      if (requestIdRef.current !== requestId) return;
+      if (isMatch) {
         celebrate();
         setMatched(item);
         matches.reload();
       }
+      swipedIdsRef.current.add(item.id);
+      setItems((prev) => prev?.filter((i) => i.id !== item.id) ?? null);
     } catch (e) {
-      notify('Swipe not saved', errorMessage(e));
+      notify(t.swipe.swipeNotSaved, errorMessage(e));
     }
   }
 
@@ -180,11 +172,7 @@ function Match({ navigation }: TabProps<'Match'>) {
 
   async function startOver() {
     const targetKind = kind;
-    const ok = await confirm(
-      'Start over?',
-      'Your swipes and matches for this deck will be cleared so you can swipe through it again.',
-      'Start over',
-    );
+    const ok = await confirm(t.swipe.startOverTitle, t.swipe.startOverBody, t.swipe.startOver);
     if (!ok) return;
     setResetting(true);
     try {
@@ -194,14 +182,15 @@ function Match({ navigation }: TabProps<'Match'>) {
         await loadInitial(targetKind);
       }
     } catch (e) {
-      notify('Could not reset', errorMessage(e));
+      notify(t.swipe.couldNotReset, errorMessage(e));
     } finally {
       setResetting(false);
     }
   }
 
   const matchCount = matches.data?.length ?? 0;
-  const copy = KIND_COPY[kind];
+  const copies = kindCopy(t);
+  const copy = copies[kind];
   const isTmdbKind = kind === 'movie' || kind === 'tv';
   const isLoading = items === null || (items.length === 0 && (loadingMore || nextPage !== null));
   const isEmpty = !error && !isLoading && items.length === 0;
@@ -210,7 +199,7 @@ function Match({ navigation }: TabProps<'Match'>) {
     <Screen>
       <View style={styles.header}>
         <Text variant="title" style={{ flex: 1 }}>
-          Match
+          {t.swipe.title}
         </Text>
         <Pressable
           accessibilityRole="button"
@@ -219,12 +208,12 @@ function Match({ navigation }: TabProps<'Match'>) {
         >
           <Ionicons name="heart" size={16} color={colors.primary} />
           <Text variant="label" color={colors.primary}>
-            {matchCount} {matchCount === 1 ? 'match' : 'matches'}
+            {t.swipe.matchCount(matchCount)}
           </Text>
         </Pressable>
       </View>
 
-      <Segmented options={KINDS} value={kind} onChange={setKind} />
+      <Segmented options={kinds(t)} value={kind} onChange={setKind} />
 
       <View style={{ flex: 1 }}>
         {error ? (
@@ -236,29 +225,29 @@ function Match({ navigation }: TabProps<'Match'>) {
             icon="checkmark-done-outline"
             title={copy.emptyTitle}
             body={copy.emptyBody}
-            action={{ title: 'See matches', onPress: () => navigation.navigate('Matches') }}
+            action={{ title: t.swipe.seeMatches, onPress: () => navigation.navigate('Matches') }}
           />
         ) : (
           <SwipeDeck key={kind} items={items} onSwipe={onSwipe} />
         )}
         {matched && (
           <Card style={styles.banner} accessibilityLiveRegion="polite">
-            <Stamp label="Match" tilt={-6} />
+            <Stamp label={t.swipe.matchStamp} tilt={-6} />
             <Text variant="body" style={{ flex: 1 }}>
-              You and {partner?.display_name ?? 'your partner'} {KIND_COPY[matched.kind].matchAction}{' '}
-              <Text variant="label">{matched.title}</Text>.
+              {copies[matched.kind].matchAction(partner?.display_name ?? t.swipe.yourPartner)}{' '}
+              <Text variant="label">{c.swipe(matched).title}</Text>.
             </Text>
           </Card>
         )}
       </View>
 
       {isEmpty && (
-        <Button title="Start over" variant="ghost" icon="refresh" onPress={startOver} loading={resetting} />
+        <Button title={t.swipe.startOver} variant="ghost" icon="refresh" onPress={startOver} loading={resetting} />
       )}
 
       {isTmdbKind && (
         <Text variant="caption" color={colors.textMuted} center style={styles.attribution}>
-          {TMDB_ATTRIBUTION}
+          {t.swipe.tmdbAttribution}
         </Text>
       )}
     </Screen>

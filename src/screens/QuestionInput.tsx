@@ -1,23 +1,32 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, View } from 'react-native';
+import { useI18n, type Content, type Strings } from '../i18n';
 import { tap } from '../lib/haptics';
 import type { Question } from '../lib/types';
 import { makeStyles, radius, space, Text, TextField, useTheme } from '../ui';
 
 type Props = { question: Question; value: string; onChange: (v: string) => void };
 
+/** Display label for a stored (canonical English) answer. Free text is shown as written. */
+export function answerLabel(q: Question, answer: string, t: Strings, c: Content): string {
+  if (q.type === 'text' || q.type === 'scale') return answer;
+  if (q.type === 'yes_no') return answer === 'Yes' ? t.quiz.yes : answer === 'No' ? t.quiz.no : answer;
+  return c.option(q, answer);
+}
+
 export function QuestionInput({ question: q, value, onChange }: Props) {
   const { colors } = useTheme();
   const styles = useStyles();
+  const { t, c } = useI18n();
   if (q.type === 'text') {
     return (
       <TextField
-        label="Your answer"
+        label={t.quiz.yourAnswer}
         value={value}
         onChangeText={onChange}
         multiline
         maxLength={2000}
-        placeholder="Take your time…"
+        placeholder={t.quiz.answerPlaceholder}
       />
     );
   }
@@ -25,7 +34,7 @@ export function QuestionInput({ question: q, value, onChange }: Props) {
   if (q.type === 'scale') {
     const min = q.scale_min ?? 0;
     const max = q.scale_max ?? 10;
-    const labels = (q.scale_labels ?? {}) as { min?: string; max?: string };
+    const labels = c.scale(q);
     return (
       <View style={{ gap: space.sm }}>
         <View style={styles.scale} accessibilityRole="radiogroup">
@@ -68,6 +77,7 @@ export function QuestionInput({ question: q, value, onChange }: Props) {
             key={o}
             accessibilityRole="radio"
             accessibilityState={{ selected }}
+            accessibilityLabel={answerLabel(q, o, t, c)}
             onPress={() => {
               tap();
               onChange(o);
@@ -75,7 +85,7 @@ export function QuestionInput({ question: q, value, onChange }: Props) {
             style={[styles.option, selected && styles.optionSelected]}
           >
             <Text variant="body" style={{ flex: 1 }}>
-              {o}
+              {answerLabel(q, o, t, c)}
             </Text>
             <Ionicons
               name={selected ? 'radio-button-on' : 'radio-button-off'}

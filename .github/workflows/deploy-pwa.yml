@@ -51,6 +51,15 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      - name: Start local Supabase
+        run: bunx supabase start
+
+      - name: Run database privacy tests
+        run: bun run db:test
+
+      - name: Run unit tests
+        run: bun run test
+
       - name: Typecheck
         run: bun run typecheck
 

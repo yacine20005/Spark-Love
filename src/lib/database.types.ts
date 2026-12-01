@@ -99,14 +99,14 @@ isOneToOne: false
                   ]
                 },"questions": {
                   Row: {
-                    "category_id": string,"id": string,"is_active": boolean,"options": Json | null,"scale_labels": Json | null,"scale_max": number | null,"scale_min": number | null,"sort_order": number,"text": string,"type": Database["public"]['Enums']["question_type"]
+                    "category_id": string,"id": string,"is_active": boolean,"options": Json | null,"scale_labels": Json | null,"scale_max": number | null,"scale_min": number | null,"sort_order": number,"text": string,"type": Database["public"]['Enums']["question_type"],"translations": Json
                   }
                   ComputedFields: never
                   Insert: {
-                    "category_id": string,"id"?: string,"is_active"?: boolean,"options"?: Json | null,"scale_labels"?: Json | null,"scale_max"?: number | null,"scale_min"?: number | null,"sort_order"?: number,"text": string,"type": Database["public"]['Enums']["question_type"]
+                    "category_id": string,"id"?: string,"is_active"?: boolean,"options"?: Json | null,"scale_labels"?: Json | null,"scale_max"?: number | null,"scale_min"?: number | null,"sort_order"?: number,"text": string,"type": Database["public"]['Enums']["question_type"],"translations"?: Json
                   }
                   Update: {
-                    "category_id"?: string,"id"?: string,"is_active"?: boolean,"options"?: Json | null,"scale_labels"?: Json | null,"scale_max"?: number | null,"scale_min"?: number | null,"sort_order"?: number,"text"?: string,"type"?: Database["public"]['Enums']["question_type"]
+                    "category_id"?: string,"id"?: string,"is_active"?: boolean,"options"?: Json | null,"scale_labels"?: Json | null,"scale_max"?: number | null,"scale_min"?: number | null,"sort_order"?: number,"text"?: string,"type"?: Database["public"]['Enums']["question_type"],"translations"?: Json
                   }
                   Relationships: [
                     {
@@ -119,28 +119,28 @@ isOneToOne: false
                   ]
                 },"quiz_categories": {
                   Row: {
-                    "color": string,"description": string,"icon": string,"id": string,"name": string,"sort_order": number
+                    "color": string,"description": string,"icon": string,"id": string,"name": string,"sort_order": number,"translations": Json
                   }
                   ComputedFields: never
                   Insert: {
-                    "color": string,"description": string,"icon": string,"id"?: string,"name": string,"sort_order"?: number
+                    "color": string,"description": string,"icon": string,"id"?: string,"name": string,"sort_order"?: number,"translations"?: Json
                   }
                   Update: {
-                    "color"?: string,"description"?: string,"icon"?: string,"id"?: string,"name"?: string,"sort_order"?: number
+                    "color"?: string,"description"?: string,"icon"?: string,"id"?: string,"name"?: string,"sort_order"?: number,"translations"?: Json
                   }
                   Relationships: [
                     
                   ]
                 },"swipe_items": {
                   Row: {
-                    "description": string,"external_id": string | null,"icon": string,"id": string,"image_url": string | null,"kind": Database["public"]['Enums']["swipe_kind"],"sort_order": number,"tags": (string)[],"title": string
+                    "description": string,"external_id": string | null,"icon": string,"id": string,"image_url": string | null,"kind": Database["public"]['Enums']["swipe_kind"],"sort_order": number,"tags": (string)[],"title": string,"translations": Json
                   }
                   ComputedFields: never
                   Insert: {
-                    "description": string,"external_id"?: string | null,"icon": string,"id"?: string,"image_url"?: string | null,"kind": Database["public"]['Enums']["swipe_kind"],"sort_order"?: number,"tags"?: (string)[],"title": string
+                    "description": string,"external_id"?: string | null,"icon": string,"id"?: string,"image_url"?: string | null,"kind": Database["public"]['Enums']["swipe_kind"],"sort_order"?: number,"tags"?: (string)[],"title": string,"translations"?: Json
                   }
                   Update: {
-                    "description"?: string,"external_id"?: string | null,"icon"?: string,"id"?: string,"image_url"?: string | null,"kind"?: Database["public"]['Enums']["swipe_kind"],"sort_order"?: number,"tags"?: (string)[],"title"?: string
+                    "description"?: string,"external_id"?: string | null,"icon"?: string,"id"?: string,"image_url"?: string | null,"kind"?: Database["public"]['Enums']["swipe_kind"],"sort_order"?: number,"tags"?: (string)[],"title"?: string,"translations"?: Json
                   }
                   Relationships: [
                     
@@ -224,7 +224,7 @@ isOneToOne: false
 "kind": Database["public"]['Enums']["swipe_kind"],
 "sort_order": number,
 "tags": (string)[],
-"title": string
+"title": string,"translations": Json
             }[]
                           SetofOptions: {
         from: "*"

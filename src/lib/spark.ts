@@ -1,7 +1,7 @@
 import { dayIndex } from './dates';
 
 // One light prompt per day; both partners get the same one.
-export const SPARK_PROMPTS: readonly string[] = [
+export const SPARK_PROMPTS = [
   'What made you smile today?',
   'What is one small thing I did recently that you loved?',
   'Where would you teleport us right now?',
@@ -32,8 +32,10 @@ export const SPARK_PROMPTS: readonly string[] = [
   'What was the best part of your day?',
   'What is a compliment you never said out loud?',
   'What are you grateful for right now?',
-];
+] as const;
 
-export function sparkForDate(date = new Date()): string {
+export type SparkPrompt = (typeof SPARK_PROMPTS)[number];
+
+export function sparkForDate(date = new Date()): SparkPrompt {
   return SPARK_PROMPTS[dayIndex(date) % SPARK_PROMPTS.length];
 }

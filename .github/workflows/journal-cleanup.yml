@@ -1,0 +1,33 @@
+name: Clean up journal photos
+
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: journal-photo-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Delete queued journal photos
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          JOURNAL_CLEANUP_SECRET: ${{ secrets.JOURNAL_CLEANUP_SECRET }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$JOURNAL_CLEANUP_SECRET" ]; then
+            echo "Configure SUPABASE_URL and JOURNAL_CLEANUP_SECRET in repository settings."
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error \
+            --request POST "$SUPABASE_URL/functions/v1/journal-cleanup" \
+            --header "Authorization: Bearer $JOURNAL_CLEANUP_SECRET" \
+            --header "Content-Type: application/json" \
+            --data '{}'

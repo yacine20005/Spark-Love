@@ -6,6 +6,7 @@ import { useEffect, type ReactNode } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SessionProvider } from './src/context/session';
+import { LanguageProvider } from './src/i18n';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { Loading, palettes, ThemeProvider, useTheme } from './src/ui';
 
@@ -24,20 +25,22 @@ export default function App() {
   const ready = fontsLoaded || Boolean(fontError);
 
   return (
-    <ThemeProvider>
-      <WebAppShell>
-        <SafeAreaProvider>
-          <ThemedStatusBar />
-          {ready ? (
-            <SessionProvider>
-              <RootNavigator />
-            </SessionProvider>
-          ) : (
-            <Loading />
-          )}
-        </SafeAreaProvider>
-      </WebAppShell>
-    </ThemeProvider>
+    <LanguageProvider>
+      <ThemeProvider>
+        <WebAppShell>
+          <SafeAreaProvider>
+            <ThemedStatusBar />
+            {ready ? (
+              <SessionProvider>
+                <RootNavigator />
+              </SessionProvider>
+            ) : (
+              <Loading />
+            )}
+          </SafeAreaProvider>
+        </WebAppShell>
+      </ThemeProvider>
+    </LanguageProvider>
   );
 }
 

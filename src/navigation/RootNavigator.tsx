@@ -5,6 +5,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import * as Linking from 'expo-linking';
 import { Platform } from 'react-native';
 import { useSession } from '../context/session';
+import { useI18n } from '../i18n';
 import { AuthScreen } from '../screens/AuthScreen';
 import { ComposeScreen } from '../screens/ComposeScreen';
 import { HomeScreen } from '../screens/HomeScreen';
@@ -19,7 +20,7 @@ import { QuizSessionScreen } from '../screens/QuizSessionScreen';
 import { QuizzesScreen } from '../screens/QuizzesScreen';
 import { useMemo } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { fonts, Loading, useTheme } from '../ui';
+import { ErrorState, fonts, Loading, useTheme } from '../ui';
 import type { StackParams, TabParams } from './types';
 
 const Stack = createNativeStackNavigator<StackParams>();
@@ -36,6 +37,7 @@ const tabIcons: Record<keyof TabParams, [keyof typeof Ionicons.glyphMap, keyof t
 function Tabs() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const { t } = useI18n();
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
@@ -53,10 +55,10 @@ function Tabs() {
         ),
       })}
     >
-      <Tab.Screen name="Home" component={HomeScreen} />
-      <Tab.Screen name="Quizzes" component={QuizzesScreen} />
-      <Tab.Screen name="Match" component={MatchScreen} />
-      <Tab.Screen name="Journal" component={JournalScreen} />
+      <Tab.Screen name="Home" component={HomeScreen} options={{ title: t.nav.home }} />
+      <Tab.Screen name="Quizzes" component={QuizzesScreen} options={{ title: t.nav.quizzes }} />
+      <Tab.Screen name="Match" component={MatchScreen} options={{ title: t.nav.match }} />
+      <Tab.Screen name="Journal" component={JournalScreen} options={{ title: t.nav.journal }} />
     </Tab.Navigator>
   );
 }
@@ -70,7 +72,8 @@ const documentTitle = {
 
 export function RootNavigator() {
   const { colors, scheme } = useTheme();
-  const { session, household, booting } = useSession();
+  const { session, household, booting, error, refresh } = useSession();
+  const { t } = useI18n();
   const theme = useMemo<Theme>(() => {
     const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
     return {
@@ -78,7 +81,8 @@ export function RootNavigator() {
       colors: { ...base.colors, primary: colors.sideA, background: colors.background, card: colors.background, text: colors.text, border: colors.border },
     };
   }, [colors, scheme]);
-  if (booting || (session && !household)) return <Loading />;
+  if (booting) return <Loading />;
+  if (session && !household) return error ? <ErrorState message={error} onRetry={refresh} /> : <Loading />;
 
   return (
     <NavigationContainer theme={theme} linking={Platform.OS === 'web' ? undefined : linking} documentTitle={documentTitle}>
@@ -99,13 +103,13 @@ export function RootNavigator() {
         ) : (
           <>
             <Stack.Screen name="Tabs" component={Tabs} options={{ headerShown: false }} />
-            <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: 'Profile' }} />
-            <Stack.Screen name="Link" component={LinkScreen} options={{ title: 'Link your partner' }} />
+            <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: t.nav.profile }} />
+            <Stack.Screen name="Link" component={LinkScreen} options={{ title: t.common.linkYourPartner }} />
             <Stack.Screen name="QuizSession" component={QuizSessionScreen} options={({ route }) => ({ title: route.params.name })} />
             <Stack.Screen name="QuizResults" component={QuizResultsScreen} options={({ route }) => ({ title: route.params.name })} />
-            <Stack.Screen name="Matches" component={MatchesScreen} options={{ title: 'Your matches' }} />
+            <Stack.Screen name="Matches" component={MatchesScreen} options={{ title: t.nav.matches }} />
             <Stack.Screen name="Compose" component={ComposeScreen} options={({ route }) => ({
-                title: route.params.kind === 'spark' ? "Today's spark" : 'New entry',
+                title: route.params.kind === 'spark' ? t.nav.todaysSpark : t.nav.newEntry,
                 presentation: 'modal',
               })} />
           </>

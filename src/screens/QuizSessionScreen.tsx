@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { fetchMyAnswers, fetchQuestions, saveAnswer } from '../api/quiz';
 import { useHousehold } from '../context/session';
+import { useI18n } from '../i18n';
 import { errorMessage } from '../lib/feedback';
 import { useLoader } from '../lib/useLoader';
 import type { StackProps } from '../navigation/types';
@@ -13,6 +14,7 @@ export function QuizSessionScreen({ route, navigation }: StackProps<'QuizSession
   const styles = useStyles();
   const { categoryId, name } = route.params;
   const { me, couple } = useHousehold();
+  const { t, c } = useI18n();
   const [index, setIndex] = useState<number | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -58,9 +60,9 @@ export function QuizSessionScreen({ route, navigation }: StackProps<'QuizSession
             </Text>
           )}
           <View style={styles.actions}>
-            {index > 0 && <Button title="Back" variant="secondary" onPress={() => setIndex(index - 1)} style={{ flex: 1 }} />}
+            {index > 0 && <Button title={t.quiz.back} variant="secondary" onPress={() => setIndex(index - 1)} style={{ flex: 1 }} />}
             <Button
-              title={last ? 'Finish' : 'Next'}
+              title={last ? t.quiz.finish : t.quiz.next}
               onPress={next}
               loading={saving}
               disabled={!value.trim()}
@@ -71,15 +73,13 @@ export function QuizSessionScreen({ route, navigation }: StackProps<'QuizSession
       }
     >
       <View style={{ gap: space.sm }}>
-        <Text variant="caption">
-          Question {index + 1} of {data.length}
-        </Text>
+        <Text variant="caption">{t.quiz.progress(index + 1, data.length)}</Text>
         <View style={styles.track} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: data.length, now: index + 1 }}>
           <View style={[styles.fill, { width: `${((index + 1) / data.length) * 100}%` }]} />
         </View>
       </View>
       <Text variant="title" style={{ marginVertical: space.sm }}>
-        {question.text}
+        {c.question(question)}
       </Text>
       <QuestionInput
         key={question.id}

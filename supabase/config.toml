@@ -4,6 +4,9 @@
 # working directory name when running `supabase init`.
 project_id = "spark-love"
 
+[functions.journal-cleanup]
+verify_jwt = false
+
 [api]
 enabled = true
 # Port to use for the API URL.
@@ -69,7 +72,9 @@ schema_paths = []
 enabled = true
 # Specifies an ordered list of seed files to load during db reset.
 # Supports glob patterns relative to supabase directory: "./seeds/*.sql"
-sql_paths = ["./seed.sql"]
+# Content translations live in migrations (so `db push` ships them) and are
+# replayed here because `db reset` seeds the English content after migrations.
+sql_paths = ["./seed.sql", "./migrations/*_content_*.sql"]
 
 [db.network_restrictions]
 # Enable management of network restrictions.
@@ -98,8 +103,6 @@ enabled = true
 port = 54323
 # External URL of the API server that frontend connects to.
 api_url = "http://127.0.0.1"
-# OpenAI API Key to use for Supabase AI in the Supabase Studio.
-openai_api_key = "env(OPENAI_API_KEY)"
 
 # Email testing server. Emails sent with the local dev setup are not actually sent - rather, they
 # are monitored, and you can view the emails that would have been sent from the web interface.

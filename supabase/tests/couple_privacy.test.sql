@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(36);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@test.local'),
@@ -48,9 +48,9 @@ insert into public.answers (couple_id, user_id, question_id, answer)
 select is((select count(*) from public.compare_category((select id from public.quiz_categories where name = 'Communication')) where mine = 'b' and partner = 'a')::int,
   10, 'comparison reveals both answers once both have finished');
 
-select is(public.swipe((select id from public.swipe_items order by sort_order limit 1), true), false, 'first like is not a match');
+select is(public.swipe((select id from public.swipe_items where kind = 'date' order by sort_order limit 1), true), false, 'first like is not a match');
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
-select is(public.swipe((select id from public.swipe_items order by sort_order limit 1), true), true, 'second like is a match');
+select is(public.swipe((select id from public.swipe_items where kind = 'date' order by sort_order limit 1), true), true, 'second like is a match');
 
 -- External TMDB swipe validation
 select throws_ok(
@@ -118,6 +118,15 @@ select is(
   'swipe_matches returns date, movie, and tv matches for couple'
 );
 
+-- One couple cannot overwrite another couple's matched movie description.
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select public.swipe_external('tmdb:movie:550', 'movie', 'Changed title', 'Changed description', '{}', 'film-outline', null, true);
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select is(
+  (select title from public.swipe_matches() where external_id = 'tmdb:movie:550'),
+  'Fight Club', 'another couple cannot change our match metadata'
+);
+
 -- reset_swipes scopes strictly to caller and kind
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select public.reset_swipes('movie');
@@ -146,9 +155,80 @@ select is(
   'reset_swipes does not affect other couples'
 );
 
+-- A partner's daily answer is private until the caller answers the same prompt and day.
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+insert into public.journal_entries (couple_id, user_id, kind, title, body)
+values (private.my_couple_id(), auth.uid(), 'spark', 'Test prompt', 'private answer');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select is(
+  (select count(*) from public.journal_entries where kind = 'spark' and title = 'Test prompt')::int,
+  0, 'partner spark remains hidden before answering'
+);
+insert into public.journal_entries (couple_id, user_id, kind, title, body, created_at)
+values (private.my_couple_id(), auth.uid(), 'spark', 'Test prompt', 'yesterday', now() - interval '1 day');
+select is(
+  (select count(*) from public.journal_entries where kind = 'spark' and title = 'Test prompt')::int,
+  1, 'answer from another day does not reveal the partner answer'
+);
+delete from public.journal_entries where user_id = auth.uid() and kind = 'spark' and body = 'yesterday';
+insert into public.journal_entries (couple_id, user_id, kind, title, body)
+values (private.my_couple_id(), auth.uid(), 'spark', 'Test prompt', 'my answer');
+select is(
+  (select count(*) from public.journal_entries where kind = 'spark' and title = 'Test prompt')::int,
+  2, 'both spark answers become visible after answering'
+);
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+create temp table photo_path as select private.my_couple_id()::text || '/test-photo.jpg' as path;
+insert into storage.objects (bucket_id, name, owner_id)
+select 'journal', path, auth.uid()::text from photo_path;
+insert into public.journal_entries (couple_id, user_id, kind, body, image_path)
+select private.my_couple_id(), auth.uid(), 'memory', 'photo', path from photo_path;
+reset role;
+select ok(
+  (select not_before > now() from private.journal_photo_cleanup where path = (select path from photo_path)),
+  'new upload is queued with a grace period'
+);
+update private.journal_photo_cleanup set not_before = now() where path = (select path from photo_path);
+select is(
+  (select count(*) from public.journal_cleanup_candidates() where path = (select photo_path.path from photo_path))::int,
+  0, 'cleanup keeps a photo referenced by an entry'
+);
+select is(
+  has_function_privilege('authenticated', 'public.journal_cleanup_candidates()', 'execute'),
+  false, 'cleanup is not callable by ordinary users'
+);
+set local role authenticated;
+delete from public.journal_entries where image_path = (select path from photo_path);
+reset role;
+select is(
+  (select count(*) from public.journal_cleanup_candidates() where path = (select photo_path.path from photo_path))::int,
+  1, 'deleting an entry queues its photo'
+);
+select ok(
+  (select claimed_until > now() from private.journal_photo_cleanup where path = (select photo_path.path from photo_path)),
+  'cleanup claims queued photos while processing'
+);
+select public.journal_cleanup_release((select path from photo_path));
+select is(
+  (select count(*) from public.journal_cleanup_candidates() where path = (select photo_path.path from photo_path))::int,
+  1, 'failed cleanup can be retried'
+);
+select public.journal_cleanup_completed((select path from photo_path));
+select is(
+  (select count(*) from private.journal_photo_cleanup where path = (select photo_path.path from photo_path))::int,
+  0, 'successful cleanup removes its queue entry'
+);
+set local role authenticated;
+insert into storage.objects (bucket_id, name, owner_id)
+values ('journal', private.my_couple_id()::text || '/abandoned.jpg', auth.uid()::text);
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select public.leave_couple();
 reset role;
+select ok(
+  (select not_before <= now() from private.journal_photo_cleanup where path like '%/abandoned.jpg'),
+  'unlink queues abandoned uploads immediately'
+);
 select is((select count(*) from public.answers where user_id::text like '00000000-%')::int, 0, 'unlinking deletes shared data');
 
 select * from finish();

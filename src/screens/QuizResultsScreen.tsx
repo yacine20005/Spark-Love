@@ -2,22 +2,25 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { compareCategory, fetchProgress, fetchQuestions, resetMyAnswers } from '../api/quiz';
 import { useHousehold } from '../context/session';
+import { useI18n, type Strings } from '../i18n';
 import { alignmentScore, isAligned } from '../lib/answers';
 import { confirm, errorMessage, notify } from '../lib/feedback';
 import { useLoader } from '../lib/useLoader';
 import type { StackProps } from '../navigation/types';
+import { answerLabel } from './QuestionInput';
 import { Button, Card, EmptyState, ErrorState, Loading, Screen, Side, space, Stamp, Text, useTheme } from '../ui';
 
-function verdict(score: number) {
-  if (score >= 80) return 'You think remarkably alike here.';
-  if (score >= 50) return 'Plenty in common, and a few things to talk about.';
-  return 'Different views. Good material for a long dinner.';
+function verdict(score: number, t: Strings) {
+  if (score >= 80) return t.quiz.verdictHigh;
+  if (score >= 50) return t.quiz.verdictMid;
+  return t.quiz.verdictLow;
 }
 
 export function QuizResultsScreen({ route, navigation }: StackProps<'QuizResults'>) {
   const { colors } = useTheme();
   const { categoryId, name } = route.params;
   const { partner } = useHousehold();
+  const { t, c } = useI18n();
   const [resetting, setResetting] = useState(false);
 
   const { data, error, reload } = useLoader(async () => {
@@ -36,14 +39,14 @@ export function QuizResultsScreen({ route, navigation }: StackProps<'QuizResults
 
   async function retake() {
     if (!data) return;
-    const ok = await confirm('Retake this quiz?', 'Your answers for this quiz will be cleared. Your partner keeps theirs.', 'Retake');
+    const ok = await confirm(t.quiz.retakeTitle, t.quiz.retakeBody, t.quiz.retakeConfirm);
     if (!ok) return;
     setResetting(true);
     try {
       await resetMyAnswers(data.questions.map((q) => q.id));
       navigation.replace('QuizSession', { categoryId, name });
     } catch (e) {
-      notify('Could not reset', errorMessage(e));
+      notify(t.quiz.resetFailed, errorMessage(e));
       setResetting(false);
     }
   }
@@ -52,7 +55,7 @@ export function QuizResultsScreen({ route, navigation }: StackProps<'QuizResults
   if (!data) return <Loading />;
 
   const footer = (
-    <Button title="Retake quiz" variant="secondary" icon="refresh" onPress={retake} loading={resetting} />
+    <Button title={t.quiz.retakeQuiz} variant="secondary" icon="refresh" onPress={retake} loading={resetting} />
   );
 
   if (data.rows.length === 0) {
@@ -60,9 +63,9 @@ export function QuizResultsScreen({ route, navigation }: StackProps<'QuizResults
       <Screen edges={['bottom']} footer={footer}>
         <EmptyState
           icon="hourglass-outline"
-          title={`Waiting for ${partner?.display_name}`}
-          body={`${partner?.display_name} has answered ${data.progress?.partner ?? 0} of ${data.progress?.total ?? data.questions.length}. You'll see both answers side by side once they finish.`}
-          action={{ title: 'Back to quizzes', onPress: () => navigation.goBack() }}
+          title={t.quiz.waitingTitle(partner?.display_name)}
+          body={t.quiz.waitingBody(partner?.display_name, data.progress?.partner ?? 0, data.progress?.total ?? data.questions.length)}
+          action={{ title: t.quiz.backToQuizzes, onPress: () => navigation.goBack() }}
         />
       </Screen>
     );
@@ -78,8 +81,8 @@ export function QuizResultsScreen({ route, navigation }: StackProps<'QuizResults
             {score}%
           </Text>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text variant="tag">In agreement</Text>
-            <Text variant="body">{verdict(score)}</Text>
+            <Text variant="tag">{t.quiz.inAgreement}</Text>
+            <Text variant="body">{verdict(score, t)}</Text>
           </View>
         </View>
       )}
@@ -89,12 +92,12 @@ export function QuizResultsScreen({ route, navigation }: StackProps<'QuizResults
           <Card key={question.id} style={{ gap: space.sm }}>
             <View style={styles.qRow}>
               <Text variant="label" style={{ flex: 1 }}>
-                {question.text}
+                {c.question(question)}
               </Text>
-              {aligned && <Stamp label={mine === theirs ? 'Same' : 'Close'} color={colors.success} tilt={4} />}
+              {aligned && <Stamp label={mine === theirs ? t.quiz.same : t.quiz.close} color={colors.success} tilt={4} />}
             </View>
-            <Side side="A" who="You">{mine}</Side>
-            <Side side="B" who={partner?.display_name ?? 'Partner'}>{theirs}</Side>
+            <Side side="A" who={t.quiz.you}>{answerLabel(question, mine, t, c)}</Side>
+            <Side side="B" who={partner?.display_name ?? t.quiz.partner}>{answerLabel(question, theirs, t, c)}</Side>
           </Card>
         );
       })}

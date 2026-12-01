@@ -2,11 +2,13 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { updateDisplayName } from '../api/couple';
 import { useHousehold } from '../context/session';
+import { useI18n } from '../i18n';
 import { errorMessage } from '../lib/feedback';
 import { Button, Screen, space, Text, TextField } from '../ui';
 
 export function OnboardingScreen() {
   const { me, refresh } = useHousehold();
+  const { t } = useI18n();
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -26,21 +28,21 @@ export function OnboardingScreen() {
   return (
     <Screen edges={['top', 'bottom']}>
       <View style={{ gap: space.sm, paddingTop: space.xxl, paddingBottom: space.lg }}>
-        <Text variant="display">What should your partner call you?</Text>
-        <Text variant="bodyMuted">This is the name they'll see next to your answers and journal entries.</Text>
+        <Text variant="display">{t.auth.onboardingTitle}</Text>
+        <Text variant="bodyMuted">{t.auth.onboardingBody}</Text>
       </View>
       <TextField
-        label="Your name"
+        label={t.common.yourName}
         value={name}
         onChangeText={setName}
-        placeholder="Sam"
+        placeholder={t.auth.namePlaceholder}
         autoFocus
         autoComplete="given-name"
         maxLength={40}
         onSubmitEditing={() => name.trim() && save()}
         error={error}
       />
-      <Button title="Continue" onPress={save} loading={busy} disabled={!name.trim()} />
+      <Button title={t.auth.continue} onPress={save} loading={busy} disabled={!name.trim()} />
     </Screen>
   );
 }

@@ -286,6 +286,7 @@ function mapRawItem(
     icon: kind === 'movie' ? 'film-outline' : 'tv-outline',
     image_url,
     sort_order: 0,
+    translations: {},
   };
 }
 

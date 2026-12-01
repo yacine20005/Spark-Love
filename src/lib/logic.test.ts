@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
 import { alignmentScore, isAligned } from './answers';
-import { daysSince, parseISODate, toISODate } from './dates';
+import { daysSince, parseISODate, sparkDate, toISODate } from './dates';
 import { sparkForDate, SPARK_PROMPTS } from './spark';
 
 const scale = { type: 'scale', scale_min: 0, scale_max: 10 } as const;
@@ -50,10 +50,28 @@ describe('dates', () => {
 });
 
 test('sparkForDate is stable within a day and rotates daily', () => {
-  const morning = new Date(2026, 9, 31, 8);
-  const night = new Date(2026, 9, 31, 23);
-  const next = new Date(2026, 10, 1, 8);
+  const morning = new Date('2026-10-31T07:00:00Z');
+  const night = new Date('2026-10-31T21:00:00Z');
+  const next = new Date('2026-11-01T07:00:00Z');
   expect(sparkForDate(morning)).toBe(sparkForDate(night));
   expect(sparkForDate(next)).not.toBe(sparkForDate(morning));
   expect(SPARK_PROMPTS).toContain(sparkForDate(morning));
+});
+
+test('sparkForDate uses the same Paris calendar day on devices in another time zone', () => {
+  const previous = process.env.TZ;
+  try {
+    process.env.TZ = 'America/Los_Angeles';
+    const beforeLocalMidnight = new Date('2026-12-01T04:30:00Z');
+    const afterLocalMidnight = new Date('2026-12-01T09:00:00Z');
+    expect(sparkForDate(beforeLocalMidnight)).toBe(sparkForDate(afterLocalMidnight));
+  } finally {
+    if (previous === undefined) delete process.env.TZ;
+    else process.env.TZ = previous;
+  }
+});
+
+test('sparkDate uses Paris daylight saving time', () => {
+  expect(sparkDate(new Date('2026-03-28T23:30:00Z'))).toBe('2026-03-29');
+  expect(sparkDate(new Date('2026-03-29T22:30:00Z'))).toBe('2026-03-30');
 });

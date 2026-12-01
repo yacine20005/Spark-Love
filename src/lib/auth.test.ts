@@ -175,4 +175,34 @@ describe('createSafeWebStorage', () => {
     noWindow.setItem('k2', 'val2');
     expect(noWindow.getItem('k2')).toBe('val2');
   });
+
+  test('uses the fallback after a failed write or removal even if reads still work', () => {
+    const backing = new Map([['token', 'old'], ['other', 'kept']]);
+    let canWrite = false;
+    const fakeStorage = {
+      getItem: (key: string) => backing.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        if (!canWrite) throw new Error('QuotaExceededError');
+        backing.set(key, value);
+      },
+      removeItem: (key: string) => {
+        if (!canWrite) throw new Error('SecurityError');
+        backing.delete(key);
+      },
+    } as Storage;
+
+    const storage = createSafeWebStorage(() => fakeStorage);
+    storage.setItem('token', 'new');
+    expect(storage.getItem('token')).toBe('new');
+    expect(storage.getItem('other')).toBe('kept');
+    storage.removeItem('token');
+    expect(storage.getItem('token')).toBeNull();
+    canWrite = true;
+    storage.setItem('token', 'persisted');
+    expect(storage.getItem('token')).toBe('persisted');
+    expect(backing.get('token')).toBe('persisted');
+    storage.removeItem('token');
+    expect(storage.getItem('token')).toBeNull();
+    expect(backing.has('token')).toBe(false);
+  });
 });

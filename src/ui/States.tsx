@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, View } from 'react-native';
+import { useI18n } from '../i18n';
 import { Button } from './Button';
 import { Text } from './Text';
 import { radius, space } from './theme';
@@ -36,20 +37,22 @@ export function EmptyState({ icon, title, body, action }: EmptyProps) {
 export function Loading() {
   const { colors } = useTheme();
   const styles = useStyles();
+  const { t } = useI18n();
   return (
-    <View style={[styles.center, { flex: 1 }]} accessibilityLabel="Loading">
+    <View style={[styles.center, { flex: 1 }]} accessibilityLabel={t.common.loading}>
       <ActivityIndicator color={colors.primary} size="large" />
     </View>
   );
 }
 
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  const { t } = useI18n();
   return (
     <EmptyState
       icon="cloud-offline-outline"
-      title="Something went wrong"
+      title={t.common.somethingWrong}
       body={message}
-      action={onRetry ? { title: 'Try again', onPress: onRetry } : undefined}
+      action={onRetry ? { title: t.common.tryAgain, onPress: onRetry } : undefined}
     />
   );
 }

@@ -2,32 +2,64 @@ import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 import { fetchHousehold, type Household } from '../api/couple';
+import { errorMessage } from '../lib/feedback';
 import { supabase } from '../lib/supabase';
+import { createSessionRefresh } from './session-refresh';
+import { createSessionVerifier } from './session-verifier';
 
 type SessionState = {
   session: Session | null;
   household: Household | null;
   /** True until the first auth + profile load has finished. */
   booting: boolean;
+  error: string | null;
   refresh: () => Promise<void>;
 };
 
 const SessionContext = createContext<SessionState | null>(null);
+const verifySessionUser = createSessionVerifier(
+  process.env.EXPO_PUBLIC_SUPABASE_URL!,
+  process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [household, setHousehold] = useState<Household | null>(null);
   const [booting, setBooting] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const userId = session?.user.id;
-  const activeUserIdRef = useRef<string | undefined>(undefined);
-  activeUserIdRef.current = userId;
+  const accessToken = session?.access_token;
+  const refreshRef = useRef<ReturnType<typeof createSessionRefresh<Household>> | null>(null);
+  if (!refreshRef.current) {
+    refreshRef.current = createSessionRefresh({
+      fetch: fetchHousehold,
+      getSession: () => supabase.auth.getSession(),
+      getUser: verifySessionUser,
+      signOut: () => supabase.auth.signOut({ scope: 'local' }),
+      sleep: () => new Promise((resolve) => setTimeout(resolve, 800)),
+      onSuccess: (next) => {
+        setHousehold(next);
+        setError(null);
+        setBooting(false);
+      },
+      onError: (cause) => {
+        setError(errorMessage(cause));
+        setBooting(false);
+      },
+      onSignedOut: () => setBooting(false),
+    });
+  }
+  const refreshController = refreshRef.current;
 
   useEffect(() => {
     let mounted = true;
+    let authEventReceived = false;
 
     const applySession = (next: Session | null) => {
       if (!mounted) return;
+      const changed = refreshController.setUser(next?.user.id, next?.access_token);
       setSession(next);
+      if (changed || !next) setError(null);
       setHousehold((prev) => {
         if (!next) return null;
         return prev && prev.me.id !== next.user.id ? null : prev;
@@ -37,49 +69,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
     supabase.auth
       .getSession()
-      .then(({ data }) => applySession(data.session))
-      .catch(() => applySession(null));
+      .then(({ data }) => { if (!authEventReceived) applySession(data.session); })
+      .catch(() => { if (!authEventReceived) applySession(null); });
 
     const { data } = supabase.auth.onAuthStateChange((_event, next) => {
+      authEventReceived = true;
       applySession(next);
     });
     return () => {
       mounted = false;
+      refreshController.setUser(undefined);
       data.subscription.unsubscribe();
     };
-  }, []);
+  }, [refreshController]);
 
-  const refresh = useCallback(async () => {
-    if (!userId) return;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        const nextHousehold = await fetchHousehold(userId);
-        if (activeUserIdRef.current !== userId) return;
-        setHousehold(nextHousehold);
-        setBooting(false);
-        return;
-      } catch {
-        if (attempt < 2) await new Promise((r) => setTimeout(r, 800));
-      }
-    }
-
-    // If profile fetch failed repeatedly, check whether the session itself was revoked or deleted
-    // so the app never gets stranded on the boot loader.
-    if (activeUserIdRef.current === userId) {
-      try {
-        const { data, error } = await supabase.auth.getUser();
-        const invalidSession =
-          !data.user ||
-          (error != null && (error.status === 401 || error.status === 403 || error.status === 404));
-        if (invalidSession) {
-          await supabase.auth.signOut({ scope: 'local' });
-        }
-      } catch {
-        // Offline or transient network failure; keep the session and retry when back online.
-      }
-      setBooting(false);
-    }
-  }, [userId]);
+  const refresh = useCallback(() => refreshController.run(userId, accessToken), [refreshController, userId, accessToken]);
 
   useEffect(() => {
     refresh();
@@ -107,7 +111,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(id);
   }, [pending, refresh]);
 
-  return <SessionContext.Provider value={{ session, household, booting, refresh }}>{children}</SessionContext.Provider>;
+  return <SessionContext.Provider value={{ session, household, booting, error, refresh }}>{children}</SessionContext.Provider>;
 }
 
 export function useSession() {
